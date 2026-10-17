@@ -20,6 +20,16 @@ public class OfflineServer {
     public static final String TAG = "OfflineServer";
 
     public static StormHashMap handle(ApiCall apiCall, String parameterJson) {
+        // The original backend was over the network -- real latency the
+        // client's animations (cash count-up, dj meter label) were tuned
+        // against. Answering in under a millisecond instead of hundreds of
+        // milliseconds is a plausible reason those animations never get a
+        // frame to run before the next Activity/login tears them down.
+        try {
+            Thread.sleep(400);
+        } catch (InterruptedException ignored) {
+        }
+
         String method = "";
         if (apiCall != null && apiCall.method != null) {
             method = apiCall.method;
