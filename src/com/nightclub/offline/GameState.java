@@ -22,6 +22,8 @@ public class GameState {
 
         if ("login".equals(method)) {
             root.put("gameData", initialGameData());
+        } else {
+            ChangeEvents.apply(parameterJson);
         }
         return root;
     }
@@ -95,18 +97,22 @@ public class GameState {
         user.put("accountName", "player");
         user.put("avatar", "");
         user.put("helpUrl", "");
-        user.put("cash", 100000);
-        user.put("favorAmount", 500);
-        user.put("experience", 0);
-        user.put("displayExperience", 0);
-        user.put("energy", 100);
+        user.put("cash", State.get().cash);
+        user.put("favorAmount", State.get().favorAmount);
+        user.put("experience", State.get().experience);
+        user.put("displayExperience", State.get().experience);
+        user.put("energy", State.get().energy);
         user.put("energyLastCheckpoint", now());
         user.put("maxMeter", 100);
         user.put("meterLeft", 100);
         user.put("meterLastCheckpoint", now());
         user.put("clientTime", now());
-        user.put("tutorialState", 0);
-        user.put("unlockedItemIds", new JSONArray());
+        user.put("tutorialState", State.get().tutorialState);
+        JSONArray unlocked = new JSONArray();
+        for (Integer id : State.get().unlockedItemIds) {
+            unlocked.put(id.intValue());
+        }
+        user.put("unlockedItemIds", unlocked);
         user.put("isSoundEnabled", true);
         user.put("isMusicSoundEnabled", true);
         user.put("isEffectsSoundEnabled", true);
@@ -118,49 +124,76 @@ public class GameState {
         return user;
     }
 
-    /**
-     * The thousands digit of an item id encodes its market category, which is
-     * how the original catalogue was laid out (1xxx seating, 2xxx ground decor,
-     * and so on). Item.ITEM_CATEGORY_* supplies the constants.
-     */
-    private static int categoryOf(int id) {
-        switch (id / 1000) {
-            case 1: return 1;   // table / chair
-            case 2: return 2;   // ground decoration
-            case 3: return 3;   // wall decoration
-            case 4: return 4;   // ground & wall tiles
-            case 5: return 5;   // dance tile
-            case 6: return 6;   // dj set
-            case 7: return 7;   // stove / factory
-            case 8: return 8;   // counter
-            default: return 2;
-        }
-    }
 
-    private static final int[] TAB_CATEGORIES = { 1, 2, 3, 4, 6, 7, 8 };
+    private static final int[] TAB_CATEGORIES = { 1, 2, 3, 4, 5, 6, 7, 8 };
+
 
     /** Keyed by item id, as GameContext.items is a HashMap. */
+    static final int DANCE_TILE_BASE_ID = 59000;
+    private static final String[] DANCE_TILE_CANDIDATES = { "disco", "groundloop", "sground" };
+
     private static JSONObject items() throws Exception {
         JSONObject all = new JSONObject();
-        for (int i = 0; i < Catalog.ITEM_IDS.length; i++) {
-            int id = Catalog.ITEM_IDS[i];
-            int category = categoryOf(id);
+        for (int t = 0; t < DANCE_TILE_CANDIDATES.length; t++) {
+            int id = DANCE_TILE_BASE_ID + t;
             JSONObject item = typed("Item");
             item.put("id", id);
-            item.put("name", "Item " + id);
-            item.put("namePlural", "Item " + id);
+            item.put("name", "Dance Tile (" + DANCE_TILE_CANDIDATES[t] + ")");
+            item.put("namePlural", "Dance Tiles (" + DANCE_TILE_CANDIDATES[t] + ")");
+            item.put("helpText", "");
+            item.put("imagePath", DANCE_TILE_CANDIDATES[t] + ".s8i");
+            item.put("previewImagePath", DANCE_TILE_CANDIDATES[t] + ".s8i");
+            item.put("category", Taxonomy.CAT_DANCE_TILE);
+            item.put("subcategory", Taxonomy.SUB_NONE);
+            item.put("width", 1);
+            item.put("height", 1);
+            item.put("cost", 100);
+            item.put("sellingPrice", 10);
+            item.put("income", 0);
+            item.put("experience", 1);
+            item.put("minLevel", 1);
+            item.put("displayOrder", 0);
+            item.put("flags", 0);
+            item.put("maxAllowed", 0);
+            item.put("favorCost", 0);
+            JSONArray dtex = new JSONArray();
+            for (int k = 0; k < 4; k++) {
+                dtex.put(DANCE_TILE_CANDIDATES[t] + ".s8i");
+            }
+            JSONObject dview = new JSONObject();
+            dview.put("textures", dtex);
+            item.put("itemView", dview);
+            item.put("croppedImageInfo", new JSONObject());
+            item.put("parts", new JSONObject());
+            item.put("animationTimings", new JSONArray());
+            item.put("preparationStages", new JSONArray());
+            all.put(String.valueOf(id), item);
+        }
+        for (int i = 0; i < Catalog.ITEM_IDS.length; i++) {
+            int id = Catalog.ITEM_IDS[i];
+            int category = Taxonomy.categoryOf(id);
+            JSONObject item = typed("Item");
+            item.put("id", id);
+            String name = Names.of(id, category);
+            item.put("name", name);
+            item.put("namePlural", name);
             item.put("helpText", "");
             item.put("imagePath", "item" + id + ".s8i");
             item.put("previewImagePath", "item" + id + ".s8i");
             item.put("category", category);
-            item.put("subcategory", 0);
+            item.put("subcategory", Taxonomy.subcategoryOf(id, category));
             item.put("width", 1);
             item.put("height", 1);
-            item.put("cost", 50 + (id % 40) * 25);
-            item.put("sellingPrice", 10 + (id % 40) * 5);
-            item.put("income", 5 + (id % 12));
-            item.put("experience", 1);
-            item.put("minLevel", 1);
+            // Tier is the item's position inside its own category, so later
+            // entries in a range cost more and earn more -- the shape the
+            // original catalogue had, since ids were handed out in order.
+            int tier = (id % 1000) / 10;
+            long cost = 100L + (long) tier * tier * 35L;
+            item.put("cost", cost);
+            item.put("sellingPrice", cost / 4);
+            item.put("income", Taxonomy.isEarning(category) ? 5 + tier * 3 : 0);
+            item.put("experience", 1 + tier / 4);
+            item.put("minLevel", 1 + Math.min(tier / 3, 40));
             item.put("displayOrder", i);
             item.put("flags", 0);
             item.put("maxAllowed", 0);
@@ -182,7 +215,13 @@ public class GameState {
         return all;
     }
 
-    private static final int DJ_SET_ID = 6005;
+    static final int DJ_SET_ID = 6005;
+    // starter furniture: ids must satisfy Taxonomy's subcategory rules --
+    // even seating id is a table, odd is a chair
+    static final int STARTER_TABLE_ID = 1002;
+    static final int STARTER_CHAIR_ID = 1003;
+    static final int STARTER_BAR_ID = 7003;
+    static final int STARTER_DECOR_ID = 2001;
 
     /**
      * Cell.getDjSet() looks these up by Integer.toString(itemId). The venue
@@ -193,7 +232,7 @@ public class GameState {
         JSONObject sets = new JSONObject();
         for (int i = 0; i < Catalog.ITEM_IDS.length; i++) {
             int id = Catalog.ITEM_IDS[i];
-            if (categoryOf(id) != 6) {
+            if (Taxonomy.categoryOf(id) != Taxonomy.CAT_DJ_SET) {
                 continue;
             }
             JSONObject set = typed("DjSet");
@@ -208,7 +247,7 @@ public class GameState {
 
     /** Cells are serialized as "x,z,itemId,flags" groups separated by ";". */
     private static String serializedCells() {
-        return "10,10," + DJ_SET_ID + ",0";
+        return BoardFormat.cells(State.get().cells);
     }
 
     /** OnBoardExpansionDriveStar reads these nested keys without null checks. */
@@ -282,10 +321,10 @@ public class GameState {
         return info;
     }
 
-    private static final int BOARD_CELLS = 20;
+    static final int BOARD_CELLS = 20;
     private static final int TILE_PIXELS = 120;
-    private static final int GROUND_TILE_ID = 4001;
-    private static final int WALL_TILE_ID = 4002;
+    private static final int GROUND_TILE_ID = 4002;   // even id -> SUB_GROUND_TILE
+    private static final int WALL_TILE_ID = 4003;
 
     /**
      * Board.prepare() rebuilds the venue from three serialized strings rather
@@ -294,24 +333,11 @@ public class GameState {
      * ";"-separated run of "<id>,<id>" segments.
      */
     private static String serializedGround() {
-        StringBuilder out = new StringBuilder();
-        out.append(BOARD_CELLS * TILE_PIXELS).append(';');
-        out.append(BOARD_CELLS * TILE_PIXELS).append(';');
-        for (int i = 0; i < BOARD_CELLS * BOARD_CELLS; i++) {
-            out.append(GROUND_TILE_ID).append(",0;");
-        }
-        return out.toString();
+        return BoardFormat.ground(BOARD_CELLS, GROUND_TILE_ID);
     }
 
     private static String serializedWall() {
-        StringBuilder out = new StringBuilder();
-        for (int i = 0; i < BOARD_CELLS; i++) {
-            if (i > 0) {
-                out.append(';');
-            }
-            out.append(WALL_TILE_ID).append(',').append(WALL_TILE_ID);
-        }
-        return out.toString();
+        return BoardFormat.wall(BOARD_CELLS, WALL_TILE_ID);
     }
 
     private static JSONObject board() throws Exception {
