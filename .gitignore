@@ -1,0 +1,7 @@
+build/
+*.apk
+*.dex
+*.class
+decoded_v3/
+uber-apk-signer.jar
+src/com/nightclub/offline/Catalog.java
