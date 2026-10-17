@@ -15,5 +15,6 @@ javac -nowarn -d build/test-classes \
       src/com/nightclub/offline/ChangeRow.java \
       src/com/nightclub/offline/Names.java \
       src/com/nightclub/offline/Layout.java \
+      src/com/nightclub/offline/DriveStarData.java \
       tests/com/nightclub/offline/Tests.java
 java -cp build/test-classes com.nightclub.offline.Tests

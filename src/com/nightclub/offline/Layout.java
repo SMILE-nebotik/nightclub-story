@@ -15,10 +15,11 @@ import java.util.Map;
  */
 public class Layout {
 
-    /** Placements keyed "x,z" -> itemId, for BoardFormat.cells(). */
+    public static final int DANCE_PAD = 4;
+
+    /** Furniture, keyed "x,z" -> itemId, for BoardFormat.cells(). */
     public static Map<String, Integer> starting(int boardCells,
                                                 int djSetId,
-                                                int danceTileId,
                                                 int tableId,
                                                 int chairId,
                                                 int barId,
@@ -28,13 +29,6 @@ public class Layout {
 
         // dj booth, centred against the back of the room
         put(cells, boardCells, mid, 2, djSetId);
-
-        // dance floor: a 4x4 pad in front of the booth
-        for (int dx = -2; dx < 2; dx++) {
-            for (int dz = 0; dz < 4; dz++) {
-                put(cells, boardCells, mid + dx, 4 + dz, danceTileId);
-            }
-        }
 
         // seating down the left side: table with a chair beside it
         for (int i = 0; i < 3; i++) {
@@ -53,6 +47,21 @@ public class Layout {
         put(cells, boardCells, mid + 3, 2, decorId);
 
         return cells;
+    }
+
+    /**
+     * The dance floor, as ground-layer overrides rather than cells -- the
+     * engine derives its own cells from these.
+     */
+    public static Map<String, Integer> startingGround(int boardCells, int danceTileId) {
+        Map<String, Integer> ground = new LinkedHashMap<String, Integer>();
+        int mid = boardCells / 2;
+        for (int dx = -2; dx < 2; dx++) {
+            for (int dz = 0; dz < DANCE_PAD; dz++) {
+                put(ground, boardCells, mid + dx, 4 + dz, danceTileId);
+            }
+        }
+        return ground;
     }
 
     private static void put(Map<String, Integer> cells, int boardCells,

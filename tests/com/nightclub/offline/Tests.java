@@ -23,6 +23,8 @@ public class Tests {
         changeRowRejectsGarbage();
         namesAreStableAndNonEmpty();
         startingLayoutIsFurnishedAndInBounds();
+        driveStarDataCoversEveryRendererKey();
+        boardDimensionsArePixels();
 
         System.out.println();
         System.out.println(passed + " passed, " + failed + " failed");
@@ -79,6 +81,15 @@ public class Tests {
         check("seating range yields both tables and chairs",
             Taxonomy.subcategoryOf(1002, Taxonomy.CAT_SEATING) == Taxonomy.SUB_TABLE
             && Taxonomy.subcategoryOf(1003, Taxonomy.CAT_SEATING) == Taxonomy.SUB_CHAIR);
+        // the sprites say 4001-4099 are wall panels and 4500+ are floors;
+        // putting a wall panel on the floor is what made it look like a street
+        check("low category-4 ids are wall panels, not floor",
+            Taxonomy.subcategoryOf(4002, Taxonomy.CAT_TILE) == Taxonomy.SUB_WALL_TILE
+            && !Taxonomy.isGroundTile(Taxonomy.CAT_TILE,
+                   Taxonomy.subcategoryOf(4002, Taxonomy.CAT_TILE)));
+        check("4500+ ids are real floor tiles",
+            Taxonomy.isGroundTile(Taxonomy.CAT_TILE,
+                Taxonomy.subcategoryOf(4511, Taxonomy.CAT_TILE)));
     }
 
     // --- serialization shapes the engine parses back ---
@@ -183,7 +194,7 @@ public class Tests {
 
     static void startingLayoutIsFurnishedAndInBounds() {
         int board = 20;
-        Map<String, Integer> cells = Layout.starting(board, 6005, 59000, 1002, 1003, 7003, 2001);
+        Map<String, Integer> cells = Layout.starting(board, 6005, 1002, 1003, 7003, 2001);
 
         check("starting club is not empty", cells.size() > 10);
 
@@ -199,28 +210,33 @@ public class Tests {
         }
         check("every placement is inside the board", inBounds);
 
-        int danceTiles = 0;
         boolean hasDj = false;
         boolean hasTable = false;
         boolean hasChair = false;
         boolean hasBar = false;
         for (Integer id : cells.values()) {
             int v = id.intValue();
-            if (v == 59000) danceTiles++;
             if (v == 6005) hasDj = true;
             if (v == 1002) hasTable = true;
             if (v == 1003) hasChair = true;
             if (v == 7003) hasBar = true;
         }
         check("club has a dj booth", hasDj);
-        check("club has a dance floor", danceTiles >= 16);
+        // the dance floor is ground-layer data, not cells
+        Map<String, Integer> ground = Layout.startingGround(board, 59000);
+        check("dance floor is in the ground layer",
+            ground.size() == Layout.DANCE_PAD * 4);
+        check("dance floor is not duplicated as cells",
+            !cells.values().contains(Integer.valueOf(59000)));
+        check("ground overrides land in the serialized ground",
+            BoardFormat.ground(board, 4511, ground).contains("59000,0;"));
         check("club has tables and chairs", hasTable && hasChair);
         check("club has a bar", hasBar);
         check("starting layout serializes cleanly",
             BoardFormat.cells(cells).split(";").length == cells.size());
 
         // a tiny board must not throw or place anything outside it
-        Map<String, Integer> tiny = Layout.starting(6, 6005, 59000, 1002, 1003, 7003, 2001);
+        Map<String, Integer> tiny = Layout.starting(6, 6005, 1002, 1003, 7003, 2001);
         boolean tinyInBounds = true;
         for (String key : tiny.keySet()) {
             String[] xz = key.split(",");
@@ -230,6 +246,50 @@ public class Tests {
             }
         }
         check("layout clips to a small board", tinyInBounds);
+    }
+
+    /**
+     * Board dimensions are pixels; the engine divides by the tile size to get
+     * the cell map. Sending a cell count yields a zero-cell board.
+     */
+    static void boardDimensionsArePixels() {
+        int cells = 20;
+        int px = cells * BoardFormat.TILE_PIXELS;
+        check("declared board size divides back to the cell count",
+            px / BoardFormat.TILE_PIXELS == cells);
+        check("a cell count would collapse the board to zero",
+            cells / BoardFormat.TILE_PIXELS == 0);
+        check("ground header repeats the same pixel size",
+            BoardFormat.ground(cells, 4511).startsWith(px + ";" + px + ";"));
+    }
+
+    // --- renderer lookups ---
+
+    /**
+     * Guards the class of crash that killed the draw loop twice: the renderer
+     * dereferences these without null checks, so a forgotten entry is fatal.
+     */
+    static void driveStarDataCoversEveryRendererKey() {
+        String[] mustExist = {
+            "factoryReady", "contractReady", "contractExpired", "statusHarvest",
+            "statusPrepare", "statusIndicator", "ready", "watered",
+            "constructableScaffolds", "avatarTextures", "avatarActions",
+            "onBoardExpansion"
+        };
+        String[] provided = DriveStarData.allEntries();
+
+        for (int i = 0; i < mustExist.length; i++) {
+            boolean found = false;
+            for (int j = 0; j < provided.length; j++) {
+                if (mustExist[i].equals(provided[j])) {
+                    found = true;
+                    break;
+                }
+            }
+            check("driveStarData provides " + mustExist[i], found);
+        }
+        check("no duplicate driveStarData entries",
+            provided.length == mustExist.length);
     }
 
     // --- tiny harness ---

@@ -24,6 +24,12 @@ public class GameState {
             root.put("gameData", initialGameData());
         } else {
             ChangeEvents.apply(parameterJson);
+            // Echo authoritative balances on every call. Without this the
+            // client can repaint the HUD from a response that carries no
+            // userInfo and show zeroes.
+            JSONObject data = new JSONObject();
+            data.put("userInfo", userInfo());
+            root.put("gameData", data);
         }
         return root;
     }
@@ -130,7 +136,7 @@ public class GameState {
 
     /** Keyed by item id, as GameContext.items is a HashMap. */
     static final int DANCE_TILE_BASE_ID = 59000;
-    private static final String[] DANCE_TILE_CANDIDATES = { "disco", "groundloop", "sground" };
+    private static final String[] DANCE_TILE_CANDIDATES = { "item4503", "item4514", "item4513" };
 
     private static JSONObject items() throws Exception {
         JSONObject all = new JSONObject();
@@ -250,16 +256,34 @@ public class GameState {
         return BoardFormat.cells(State.get().cells);
     }
 
-    /** OnBoardExpansionDriveStar reads these nested keys without null checks. */
+    /**
+     * Every entry the renderer may dereference. Missing ones crash the draw
+     * loop rather than just dropping an icon -- see DriveStarData.
+     */
     private static JSONObject driveStarData() throws Exception {
-        JSONObject expansion = new JSONObject();
+        JSONObject star = new JSONObject();
+
+        for (int i = 0; i < DriveStarData.TEXTURE_ENTRIES.length; i++) {
+            JSONObject entry = new JSONObject();
+            entry.put("texture", "");
+            entry.put("offsetX", 0);
+            entry.put("offsetY", 0);
+            star.put(DriveStarData.TEXTURE_ENTRIES[i], entry);
+        }
+        for (int i = 0; i < DriveStarData.OTHER_ENTRIES.length; i++) {
+            JSONObject entry = new JSONObject();
+            entry.put("texture", "");
+            entry.put("offsetX", 0);
+            entry.put("offsetY", 0);
+            star.put(DriveStarData.OTHER_ENTRIES[i], entry);
+        }
+
+        JSONObject expansion = star.getJSONObject("onBoardExpansion");
         expansion.put("southTexture", "");
         expansion.put("eastTexture", "");
         expansion.put("width", 1);
         expansion.put("height", 1);
 
-        JSONObject star = new JSONObject();
-        star.put("onBoardExpansion", expansion);
         return star;
     }
 
@@ -306,6 +330,9 @@ public class GameState {
         for (int i = 0; i < strings.length; i++) {
             constants.put(strings[i], "");
         }
+        // No tutorialData ships offline, and a half-started tutorial clamps
+        // the playable area to a couple of tiles, which blocks placement.
+        constants.put("isTutorialDisabled", true);
         constants.put("uiImagePaths", new JSONObject());
         constants.put("karmaRatingSchedule", new JSONArray());
         constants.put("mandatoryAvatarItemLocations", new JSONArray());
@@ -323,8 +350,8 @@ public class GameState {
 
     static final int BOARD_CELLS = 20;
     private static final int TILE_PIXELS = 120;
-    private static final int GROUND_TILE_ID = 4002;   // even id -> SUB_GROUND_TILE
-    private static final int WALL_TILE_ID = 4003;
+    private static final int GROUND_TILE_ID = 4511;   // wood plank floor
+    private static final int WALL_TILE_ID = 4016;    // lit panel wall
 
     /**
      * Board.prepare() rebuilds the venue from three serialized strings rather
@@ -333,7 +360,7 @@ public class GameState {
      * ";"-separated run of "<id>,<id>" segments.
      */
     private static String serializedGround() {
-        return BoardFormat.ground(BOARD_CELLS, GROUND_TILE_ID);
+        return BoardFormat.ground(BOARD_CELLS, GROUND_TILE_ID, State.get().groundOverrides);
     }
 
     private static String serializedWall() {
@@ -342,8 +369,13 @@ public class GameState {
 
     private static JSONObject board() throws Exception {
         JSONObject b = typed("Board");
-        b.put("width", BOARD_CELLS);
-        b.put("height", BOARD_CELLS);
+        // Board.width/height are PIXELS, not cells: fillPathMapAndCellMap()
+        // divides them by 120 to size the cell map, and allowedWidth()
+        // compares them against pixel constants. Passing a cell count made
+        // the board 0 cells wide -- no placement, no camera pan, and a null
+        // cell array in setupDanceTileCells().
+        b.put("width", BOARD_CELLS * BoardFormat.TILE_PIXELS);
+        b.put("height", BOARD_CELLS * BoardFormat.TILE_PIXELS);
         b.put("musicGenre", 0);
         b.put("hasLoaded", true);
         b.put("serializedGroundTiles", serializedGround());

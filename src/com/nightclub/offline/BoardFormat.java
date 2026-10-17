@@ -18,11 +18,34 @@ public class BoardFormat {
     public static final int TILE_PIXELS = 120;
 
     public static String ground(int cells, int groundItemId) {
+        return ground(cells, groundItemId, null);
+    }
+
+    /**
+     * Dance tiles live in the ground layer, not among the cells: Board's
+     * setupDanceTileCells() scans Ground.danceTiles() and builds the cells
+     * for them itself. Placing them as ordinary cells produced duplicates
+     * that blocked the player from putting anything in that area.
+     *
+     * Entries of overrides are keyed "x,z"; the deserializer walks x-major,
+     * so index = x * rows + z.
+     */
+    public static String ground(int cells, int groundItemId,
+                                Map<String, Integer> overrides) {
         StringBuilder out = new StringBuilder();
         out.append(cells * TILE_PIXELS).append(';');
         out.append(cells * TILE_PIXELS).append(';');
-        for (int i = 0; i < cells * cells; i++) {
-            out.append(groundItemId).append(",0;");
+        for (int x = 0; x < cells; x++) {
+            for (int z = 0; z < cells; z++) {
+                int id = groundItemId;
+                if (overrides != null) {
+                    Integer override = overrides.get(x + "," + z);
+                    if (override != null) {
+                        id = override.intValue();
+                    }
+                }
+                out.append(id).append(",0;");
+            }
         }
         return out.toString();
     }

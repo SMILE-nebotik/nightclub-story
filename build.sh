@@ -58,7 +58,9 @@ echo "[5/7] patch smali"
 python3 patch_smali.py "$DECODED"
 
 echo "[6/7] apktool build"
-apktool b -f -o "build/$TAG-unsigned.apk" "$DECODED"
+# --debuggable lets `adb shell run-as` read the saved state during
+# development; harmless in a debug-signed sideloaded build
+apktool b -f --debuggable -o "build/$TAG-unsigned.apk" "$DECODED"
 
 echo "[7/7] sign"
 rm -rf "build/signed-$TAG"

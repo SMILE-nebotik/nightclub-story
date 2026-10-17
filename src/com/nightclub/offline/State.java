@@ -33,6 +33,8 @@ public class State {
 
     /** itemId by "x,z" -- board placement, the thing saves exist to protect. */
     public final Map<String, Integer> cells = new LinkedHashMap<String, Integer>();
+    /** Ground-layer tile overrides by "x,z" -- dance floor lives here. */
+    public final Map<String, Integer> groundOverrides = new LinkedHashMap<String, Integer>();
     /** itemIds the player owns/has unlocked in the market. */
     public final java.util.LinkedHashSet<Integer> unlockedItemIds = new java.util.LinkedHashSet<Integer>();
 
@@ -52,11 +54,12 @@ public class State {
         s.cells.putAll(Layout.starting(
             GameState.BOARD_CELLS,
             GameState.DJ_SET_ID,
-            GameState.DANCE_TILE_BASE_ID,
             GameState.STARTER_TABLE_ID,
             GameState.STARTER_CHAIR_ID,
             GameState.STARTER_BAR_ID,
             GameState.STARTER_DECOR_ID));
+        s.groundOverrides.putAll(Layout.startingGround(
+            GameState.BOARD_CELLS, GameState.DANCE_TILE_BASE_ID));
         return s;
     }
 
@@ -103,6 +106,13 @@ public class State {
                     s.cells.put(c.getInt("x") + "," + c.getInt("z"), c.getInt("itemId"));
                 }
             }
+            JSONArray groundArr = root.optJSONArray("groundOverrides");
+            if (groundArr != null) {
+                for (int i = 0; i < groundArr.length(); i++) {
+                    JSONObject c = groundArr.getJSONObject(i);
+                    s.groundOverrides.put(c.getInt("x") + "," + c.getInt("z"), c.getInt("itemId"));
+                }
+            }
             JSONArray unlockedArr = root.optJSONArray("unlockedItemIds");
             if (unlockedArr != null) {
                 for (int i = 0; i < unlockedArr.length(); i++) {
@@ -139,6 +149,17 @@ public class State {
                 cellArr.put(c);
             }
             root.put("cells", cellArr);
+
+            JSONArray groundArr = new JSONArray();
+            for (Map.Entry<String, Integer> e : groundOverrides.entrySet()) {
+                String[] xz = e.getKey().split(",");
+                JSONObject c = new JSONObject();
+                c.put("x", Integer.parseInt(xz[0]));
+                c.put("z", Integer.parseInt(xz[1]));
+                c.put("itemId", e.getValue().intValue());
+                groundArr.put(c);
+            }
+            root.put("groundOverrides", groundArr);
 
             JSONArray unlockedArr = new JSONArray();
             for (Integer id : unlockedItemIds) {

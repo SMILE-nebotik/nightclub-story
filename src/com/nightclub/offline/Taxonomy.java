@@ -46,13 +46,20 @@ public class Taxonomy {
         }
     }
 
-    /** Alternates within a category so both halves of a pair exist. */
+    /**
+     * Category 4 holds two visually distinct sets, split by id range rather
+     * than interleaved: 4001-4099 are tall wall panels, 4500+ are square
+     * floor tiles. Decoding the sprites to PNG (tools/s8i_decode.py) is what
+     * settled this -- guessing by parity put street panels on the floor.
+     */
+    public static final int FLOOR_TILE_MIN_ID = 4500;
+
     public static int subcategoryOf(int id, int category) {
         if (category == CAT_SEATING) {
             return (id % 2 == 0) ? SUB_TABLE : SUB_CHAIR;
         }
         if (category == CAT_TILE) {
-            return (id % 2 == 0) ? SUB_GROUND_TILE : SUB_WALL_TILE;
+            return (id >= FLOOR_TILE_MIN_ID) ? SUB_GROUND_TILE : SUB_WALL_TILE;
         }
         return SUB_NONE;
     }
