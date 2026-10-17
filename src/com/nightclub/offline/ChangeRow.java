@@ -17,6 +17,8 @@ public class ChangeRow {
     public static final int OP_MOVE = 3;
     public static final int OP_BUY = 4;
     public static final int OP_USER_SETTING = 5;
+    public static final int OP_REFILL_METER = 6;
+    public static final int OP_MUSIC_GENRE = 7;
 
     public int op = OP_UNKNOWN;
     public int x;
@@ -27,6 +29,22 @@ public class ChangeRow {
     public int newItemId;
     public String setting;
     public String value;
+    public int delta;
+    public int musicGenre;
+
+    /** True if any row in a ";"-joined changeEvents string parses to a real op. */
+    public static boolean anyChanges(String events) {
+        if (events == null || events.length() == 0) {
+            return false;
+        }
+        String[] rows = events.split(";");
+        for (int i = 0; i < rows.length; i++) {
+            if (parse(rows[i]).op != OP_UNKNOWN) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public static ChangeRow parse(String row) {
         ChangeRow r = new ChangeRow();
@@ -64,6 +82,12 @@ public class ChangeRow {
                 r.op = OP_USER_SETTING;
                 r.setting = f[3];
                 r.value = f[4];
+            } else if ("rm".equals(tag) && f.length >= 4) {
+                r.op = OP_REFILL_METER;
+                r.delta = Integer.parseInt(f[3]);
+            } else if ("bmg".equals(tag) && f.length >= 4) {
+                r.op = OP_MUSIC_GENRE;
+                r.musicGenre = Integer.parseInt(f[3]);
             }
         } catch (NumberFormatException e) {
             r.op = OP_UNKNOWN;

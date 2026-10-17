@@ -20,11 +20,13 @@ public class Tests {
         wallStringShapeMatchesDeserializer();
         cellsStringShapeMatchesDeserializer();
         changeRowParsesEachKnownTag();
+        changeRowParsesMeterAndMusicGenreTags();
         changeRowRejectsGarbage();
         namesAreStableAndNonEmpty();
         startingLayoutIsFurnishedAndInBounds();
         driveStarDataCoversEveryRendererKey();
         boardDimensionsArePixels();
+        changeEventsReportsWhetherAnythingChanged();
 
         System.out.println();
         System.out.println(passed + " passed, " + failed + " failed");
@@ -171,6 +173,16 @@ public class Tests {
             ChangeRow.parse("1,1700000000,a,x,y,z").op == ChangeRow.OP_UNKNOWN);
     }
 
+    static void changeRowParsesMeterAndMusicGenreTags() {
+        ChangeRow refill = ChangeRow.parse("1,1700000000,rm,25");
+        check("RefillMeter parsed", refill.op == ChangeRow.OP_REFILL_METER
+            && refill.delta == 25);
+
+        ChangeRow genre = ChangeRow.parse("1,1700000000,bmg,3");
+        check("BoardMusicGenre parsed", genre.op == ChangeRow.OP_MUSIC_GENRE
+            && genre.musicGenre == 3);
+    }
+
     // --- catalogue presentation ---
 
     static void namesAreStableAndNonEmpty() {
@@ -198,17 +210,24 @@ public class Tests {
 
         check("starting club is not empty", cells.size() > 10);
 
+        // furniture keys are pixels (Cell.x/z share Board's scale), so
+        // bounds are board*TILE_PIXELS, not board
+        int boardPx = board * BoardFormat.TILE_PIXELS;
         boolean inBounds = true;
+        boolean onGrid = true;
         for (String key : cells.keySet()) {
             String[] xz = key.split(",");
             int x = Integer.parseInt(xz[0]);
             int z = Integer.parseInt(xz[1]);
-            if (x < 0 || z < 0 || x >= board || z >= board) {
+            if (x < 0 || z < 0 || x >= boardPx || z >= boardPx) {
                 inBounds = false;
-                break;
+            }
+            if (x % BoardFormat.TILE_PIXELS != 0 || z % BoardFormat.TILE_PIXELS != 0) {
+                onGrid = false;
             }
         }
         check("every placement is inside the board", inBounds);
+        check("furniture lands on whole-tile pixel positions", onGrid);
 
         boolean hasDj = false;
         boolean hasTable = false;
@@ -237,10 +256,11 @@ public class Tests {
 
         // a tiny board must not throw or place anything outside it
         Map<String, Integer> tiny = Layout.starting(6, 6005, 1002, 1003, 7003, 2001);
+        int tinyPx = 6 * BoardFormat.TILE_PIXELS;
         boolean tinyInBounds = true;
         for (String key : tiny.keySet()) {
             String[] xz = key.split(",");
-            if (Integer.parseInt(xz[0]) >= 6 || Integer.parseInt(xz[1]) >= 6) {
+            if (Integer.parseInt(xz[0]) >= tinyPx || Integer.parseInt(xz[1]) >= tinyPx) {
                 tinyInBounds = false;
                 break;
             }
@@ -261,6 +281,25 @@ public class Tests {
             cells / BoardFormat.TILE_PIXELS == 0);
         check("ground header repeats the same pixel size",
             BoardFormat.ground(cells, 4511).startsWith(px + ";" + px + ";"));
+    }
+
+    /**
+     * GameContext.mergeChanges() does Field.set() directly on each top-level
+     * key -- it replaces GameContext.userInfo wholesale rather than merging
+     * fields into it. Echoing userInfo on every call, including ones with no
+     * real changes at all, replaced the live object with our sparse
+     * snapshot and lost whatever the client held that we did not resend.
+     * GameState only attaches gameData.userInfo when this reports true.
+     */
+    static void changeEventsReportsWhetherAnythingChanged() {
+        check("empty changeEvents has no changes", !ChangeRow.anyChanges(""));
+        check("null changeEvents has no changes", !ChangeRow.anyChanges(null));
+        check("an unrecognized tag alone has no changes",
+            !ChangeRow.anyChanges("1,1,zzz,1,2,3"));
+        check("a real tag among garbage counts as a change",
+            ChangeRow.anyChanges("1,1,zzz,1,2,3;1,2,a,1,2,3"));
+        check("a single AddCell counts as a change",
+            ChangeRow.anyChanges("1,1,a,240,180,1001"));
     }
 
     // --- renderer lookups ---

@@ -16,20 +16,20 @@ import java.net.URLDecoder;
  */
 public class ChangeEvents {
 
-    public static void apply(String parameterJson) {
+    public static boolean apply(String parameterJson) {
         if (parameterJson == null || parameterJson.length() == 0) {
-            return;
+            return false;
         }
         try {
             JSONObject params = new JSONObject(parameterJson);
             String piggy = params.optString("piggyBackedInfo", "");
             if (piggy.length() == 0) {
-                return;
+                return false;
             }
             JSONObject info = new JSONObject(URLDecoder.decode(piggy, "UTF-8"));
             String events = info.optString("changeEvents", "");
-            if (events.length() == 0) {
-                return;
+            if (!ChangeRow.anyChanges(events)) {
+                return false;
             }
 
             State state = State.get();
@@ -43,8 +43,10 @@ public class ChangeEvents {
             if (dirty) {
                 state.save();
             }
+            return dirty;
         } catch (Throwable t) {
             Log.e(OfflineServer.TAG, "changeEvents parse failed", t);
+            return false;
         }
     }
 
@@ -66,6 +68,16 @@ public class ChangeEvents {
                 return true;
             case ChangeRow.OP_USER_SETTING:
                 return applyUserSetting(state, r.setting, r.value);
+            case ChangeRow.OP_REFILL_METER:
+                // GameActivity fires this every time the dj set tops the
+                // meter back up; echoing a frozen meterLeft/checkpoint on
+                // every response is what made the countdown look stuck.
+                state.meterLeft = Math.min(State.MAX_METER, state.meterLeft + r.delta);
+                state.meterLastCheckpoint = (int) (System.currentTimeMillis() / 1000L);
+                return true;
+            case ChangeRow.OP_MUSIC_GENRE:
+                state.musicGenre = r.musicGenre;
+                return true;
             default:
                 return false;
         }

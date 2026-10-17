@@ -29,6 +29,11 @@ public class State {
     public int favorAmount = 500;
     public int experience = 0;
     public int energy = 100;
+    public static final int MAX_METER = 100;
+    public int meterLeft = MAX_METER;
+    public int meterLastCheckpoint;
+    public int energyLastCheckpoint;
+    public int musicGenre = 0;
     public int tutorialState = 0;
 
     /** itemId by "x,z" -- board placement, the thing saves exist to protect. */
@@ -51,6 +56,9 @@ public class State {
 
     private static State defaultState() {
         State s = new State();
+        int now = (int) (System.currentTimeMillis() / 1000L);
+        s.meterLastCheckpoint = now;
+        s.energyLastCheckpoint = now;
         s.cells.putAll(Layout.starting(
             GameState.BOARD_CELLS,
             GameState.DJ_SET_ID,
@@ -97,6 +105,10 @@ public class State {
             s.favorAmount = root.optInt("favorAmount", s.favorAmount);
             s.experience = root.optInt("experience", s.experience);
             s.energy = root.optInt("energy", s.energy);
+            s.meterLeft = root.optInt("meterLeft", s.meterLeft);
+            s.meterLastCheckpoint = root.optInt("meterLastCheckpoint", s.meterLastCheckpoint);
+            s.energyLastCheckpoint = root.optInt("energyLastCheckpoint", s.energyLastCheckpoint);
+            s.musicGenre = root.optInt("musicGenre", s.musicGenre);
             s.tutorialState = root.optInt("tutorialState", s.tutorialState);
 
             JSONArray cellArr = root.optJSONArray("cells");
@@ -137,6 +149,10 @@ public class State {
             root.put("favorAmount", favorAmount);
             root.put("experience", experience);
             root.put("energy", energy);
+            root.put("meterLeft", meterLeft);
+            root.put("meterLastCheckpoint", meterLastCheckpoint);
+            root.put("energyLastCheckpoint", energyLastCheckpoint);
+            root.put("musicGenre", musicGenre);
             root.put("tutorialState", tutorialState);
 
             JSONArray cellArr = new JSONArray();

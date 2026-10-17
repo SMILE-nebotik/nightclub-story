@@ -22,11 +22,12 @@ public class GameState {
 
         if ("login".equals(method)) {
             root.put("gameData", initialGameData());
-        } else {
-            ChangeEvents.apply(parameterJson);
-            // Echo authoritative balances on every call. Without this the
-            // client can repaint the HUD from a response that carries no
-            // userInfo and show zeroes.
+        } else if (ChangeEvents.apply(parameterJson)) {
+            // Only echo userInfo when a changeEvent actually touched it.
+            // Re-sending it on every call -- including menu/profile calls
+            // that carry no changes at all -- made the client reconstruct
+            // UserInfo from a mostly-empty snapshot, which is what broke
+            // placement and balances after the first action each session.
             JSONObject data = new JSONObject();
             data.put("userInfo", userInfo());
             root.put("gameData", data);
@@ -108,10 +109,10 @@ public class GameState {
         user.put("experience", State.get().experience);
         user.put("displayExperience", State.get().experience);
         user.put("energy", State.get().energy);
-        user.put("energyLastCheckpoint", now());
-        user.put("maxMeter", 100);
-        user.put("meterLeft", 100);
-        user.put("meterLastCheckpoint", now());
+        user.put("energyLastCheckpoint", State.get().energyLastCheckpoint);
+        user.put("maxMeter", State.MAX_METER);
+        user.put("meterLeft", State.get().meterLeft);
+        user.put("meterLastCheckpoint", State.get().meterLastCheckpoint);
         user.put("clientTime", now());
         user.put("tutorialState", State.get().tutorialState);
         JSONArray unlocked = new JSONArray();
@@ -376,7 +377,7 @@ public class GameState {
         // cell array in setupDanceTileCells().
         b.put("width", BOARD_CELLS * BoardFormat.TILE_PIXELS);
         b.put("height", BOARD_CELLS * BoardFormat.TILE_PIXELS);
-        b.put("musicGenre", 0);
+        b.put("musicGenre", State.get().musicGenre);
         b.put("hasLoaded", true);
         b.put("serializedGroundTiles", serializedGround());
         b.put("serializedWallx", serializedWall());
