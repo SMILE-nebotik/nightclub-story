@@ -22,15 +22,17 @@ public class GameState {
 
         if ("login".equals(method)) {
             root.put("gameData", initialGameData());
-        } else if (ChangeEvents.apply(parameterJson)) {
-            // Only echo userInfo when a changeEvent actually touched it.
-            // Re-sending it on every call -- including menu/profile calls
-            // that carry no changes at all -- made the client reconstruct
-            // UserInfo from a mostly-empty snapshot, which is what broke
-            // placement and balances after the first action each session.
-            JSONObject data = new JSONObject();
-            data.put("userInfo", userInfo());
-            root.put("gameData", data);
+        } else {
+            // The client is authoritative for its own stats (see
+            // ARCHITECTURE.md) and already holds the current cash/
+            // experience/etc in memory after a purchase or action. Echoing
+            // our own userInfo back -- even gated to only "real" changes --
+            // still corrupted the client's live totals to zero and left
+            // them that way until the next login. ChangeEvents.apply()
+            // already persists whatever the client reports via its "user"
+            // tag, which is all the durability we need; nothing needs to
+            // be sent back down outside of login.
+            ChangeEvents.apply(parameterJson);
         }
         return root;
     }
