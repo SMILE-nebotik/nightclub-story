@@ -93,7 +93,15 @@ public class GameState {
         data.put("contentCdnVersion", "1020");
         data.put("cdnVersion", "1020");
         data.put("news", new JSONObject());
-        data.put("session", new JSONObject());
+        // The client reads session.token from the response (see
+        // StormApiBase: "&st=" + sessionToken built from GameContext.session.
+        // Leaving this empty appears to make the client treat every screen
+        // as an invalid session and re-run login() on every single Activity
+        // recreation -- which is what kept resetting the cash count-up
+        // animation and the dj meter checkpoint display before they settled.
+        JSONObject session = new JSONObject();
+        session.put("token", "offline-session");
+        data.put("session", session);
         data.put("driveStarData", driveStarData());
         data.put("djSets", djSets());
         return data;
